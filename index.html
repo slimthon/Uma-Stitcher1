@@ -684,6 +684,99 @@ var Stitch = (function () {
     return -1;
   }
 
+  function nearWhite(d, i) {
+    var r = d[i];
+    var g = d[i + 1];
+    var b = d[i + 2];
+    var mn = Math.min(r, g, b);
+    return mn > 225 && Math.max(r, g, b) - mn < 22;
+  }
+
+  // Rows of white space to keep below the list: about 60% of the gap between the list panel and the Close button.
+  function footerKeep(canvas, vb) {
+    var W = canvas.width;
+    var h = canvas.height - vb;
+    if (h < 4) return 0;
+    var d = canvas.getContext('2d').getImageData(0, vb, W, h).data;
+    var x0 = Math.floor(W * 0.3);
+    var x1 = Math.floor(W * 0.7);
+    var start = -1;
+    for (var y = 0; y < h; y++) {
+      var n = 0;
+      var k = 0;
+      for (var x = x0; x < x1; x += 2) {
+        if (nearWhite(d, (y * W + x) * 4)) n++;
+        k++;
+      }
+      var frac = n / k;
+      if (start < 0 && frac > 0.9) start = y;
+      else if (start >= 0 && frac < 0.6) return start + Math.round((y - start) * 0.6);
+    }
+    // No Close button in this shot: keep a small white margin if there is one.
+    return start >= 0 ? Math.min(h, start + Math.round(W * 0.04)) : 0;
+  }
+
+  // Left and right crop that puts the dialog's white frame at both edges, centered on the title text.
+  // If a capture cut into one side, the other side is trimmed to match so the result stays symmetric.
+  function sideCrop(canvas) {
+    var W = canvas.width;
+    var H = canvas.height;
+    var d = canvas.getContext('2d').getImageData(0, 0, W, H).data;
+    var cx0 = Math.floor(W * 0.3);
+    var cx1 = Math.floor(W * 0.7);
+    var barH = 0;
+    for (var y = 0; y < H; y++) {
+      var g = 0;
+      var k = 0;
+      for (var x = cx0; x < cx1; x += 2) {
+        var i = (y * W + x) * 4;
+        if (isGreen(d[i], d[i + 1], d[i + 2])) g++;
+        k++;
+      }
+      if (g / k < 0.4) break;
+      barH = y + 1;
+    }
+    if (barH < 6) return null;
+    var lo = W;
+    var hi = -1;
+    for (var ty = Math.floor(barH * 0.15); ty < Math.ceil(barH * 0.85); ty++) {
+      for (var tx = Math.floor(W * 0.08); tx < Math.ceil(W * 0.92); tx++) {
+        var j = (ty * W + tx) * 4;
+        if (d[j] > 235 && d[j + 1] > 235 && d[j + 2] > 235) {
+          if (tx < lo) lo = tx;
+          if (tx > hi) hi = tx;
+        }
+      }
+    }
+    if (hi < 0) return null;
+    var c = (lo + hi + 1) / 2;
+    var y0 = barH + Math.round(W * 0.05);
+    if (H - y0 < 20) return null;
+    function frac(x) {
+      var n = 0;
+      var m = 0;
+      for (var yy = y0; yy < H; yy += 2) {
+        if (nearWhite(d, (yy * W + x) * 4)) n++;
+        m++;
+      }
+      return n / m;
+    }
+    var reach = Math.floor(W * 0.15);
+    var left = 0;
+    if (frac(0) <= 0.8) {
+      for (var a = 1; a < reach; a++) if (frac(a) > 0.8) { left = a; break; }
+    }
+    var right = W;
+    if (frac(W - 1) <= 0.8) {
+      for (var b = W - 2; b > W - 1 - reach; b -= 1) if (frac(b) > 0.8) { right = b + 1; break; }
+    }
+    var half = Math.min(c - left, right - c);
+    var sx = Math.max(0, Math.round(c - half));
+    var ex = Math.min(W, Math.round(c + half));
+    if (ex - sx < 0.7 * W) return null;
+    return { sx: sx, w: ex - sx };
+  }
+
   // sources[i].canvas is a drawable W by H. makeCanvas(w, h) returns a new canvas.
   function compose(sources, an, opts, makeCanvas) {
     opts = opts || {};
@@ -727,6 +820,8 @@ var Stitch = (function () {
     }
     var topH = keep ? vt - cropTop : 0;
     var botH = keep && !(crop && crop.found) ? H - vb : 0;
+    var lastShot = sources[order[order.length - 1]].canvas;
+    if (crop && crop.found) botH = footerKeep(lastShot, vb);
     var bodyH = 0;
     segs.forEach(function (s) { bodyH += s.sh; });
     var total = topH + bodyH + botH;
@@ -773,18 +868,26 @@ var Stitch = (function () {
     }
     var removed0 = order.length * vh - bodyH;
     if (crop && crop.found) {
-      // Drop the footer (done above) and any empty panel space after the last item.
+      // If the list ends well above the panel bottom, trim the empty panel space and the footer.
       var ink = lastInkRow(ctx, W, topH, bodyH);
-      var pad = Math.round(W * 0.012);
-      var keepBody = ink < 0 ? bodyH : Math.min(bodyH, ink + 1 + pad);
-      if (keepBody < bodyH) {
+      var pad = Math.round(W * 0.03);
+      if (ink >= 0 && ink + 1 + pad < bodyH - pad) {
+        var keepBody = ink + 1 + pad;
         var newTotal = topH + keepBody;
         var trimmed = makeCanvas(W, newTotal);
         trimmed.getContext('2d').drawImage(canvas, 0, 0, W, newTotal, 0, 0, W, newTotal);
-        crop.bottomTrim = bodyH - keepBody;
+        crop.bottomTrim = bodyH - keepBody + botH;
         canvas = trimmed;
         total = newTotal;
         bodyH = keepBody;
+      }
+      var side = sideCrop(canvas);
+      if (side && side.w < W) {
+        var narrow = makeCanvas(side.w, total);
+        narrow.getContext('2d').drawImage(canvas, side.sx, 0, side.w, total, 0, 0, side.w, total);
+        canvas = narrow;
+        W = side.w;
+        crop.left = side.sx;
       }
     }
     return {
@@ -801,7 +904,7 @@ var Stitch = (function () {
     };
   }
 
-  return { lumaFromRGBA: lumaFromRGBA, analyze: analyze, compose: compose, fitPlan: fitPlan, findTitleTop: findTitleTop, lastInkRow: lastInkRow };
+  return { lumaFromRGBA: lumaFromRGBA, analyze: analyze, compose: compose, fitPlan: fitPlan, findTitleTop: findTitleTop, lastInkRow: lastInkRow, sideCrop: sideCrop };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = Stitch;
@@ -1326,7 +1429,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Namer;
     if (dups) notes.push(plural(dups, 'duplicate') + ' left out.');
     if (lost) notes.push(plural(lost, 'screenshot') + ' left out because it did not overlap the others.');
     if (els.optCrop.checked && out.crop) {
-      if (out.crop.found) notes.push('Auto-cropped the top above the title bar and the bottom below the last item.');
+      if (out.crop.found) notes.push('Auto-cropped to the dialog: title bar at the top, white edges on the sides, and the Close button removed.');
       else notes.push('Auto-crop found no green title bar, so nothing was cropped.');
     }
     if (out.gap) notes.push('Some content between two shots is missing. Scroll less between shots.');
