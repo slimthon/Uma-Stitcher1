@@ -175,7 +175,7 @@ h2 {
       <label class="check" for="opt-crop"><input type="checkbox" id="opt-crop" checked><span>Auto-crop to the dialog, from the green title bar to the last item</span></label>
       <label class="check" for="opt-scroll"><input type="checkbox" id="opt-scroll" checked><span>Remove scrollbar marks</span></label>
       <label class="check" for="opt-seams"><input type="checkbox" id="opt-seams" checked><span>Show seams in the preview</span></label>
-      <p class="hint">Scroll less than a full screen between shots so neighbors overlap. Order does not matter, it is detected from the content. The pixel count under each shot is how far it was scrolled.</p>
+      <p class="hint">Scroll a little less than a full screen between shots so they overlap. Any order works.</p>
     </section>
 
     <section class="panel" aria-labelledby="h-result">
@@ -1699,9 +1699,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Namer;
   }
 
   $('how').textContent = finePointer
-    ? 'On a computer: capture a screenshot to the clipboard, click this page, then press ' + (isMac ? 'Cmd+V' : 'Ctrl+V') + '. Repeat for each shot. ' +
-      (isMac ? 'On a Mac, Cmd+Shift+Ctrl+4 drags a rectangle to the clipboard. ' : 'On Windows, Win+Shift+S drags a rectangle. ') +
-      'Rectangles can differ a little in size. Select only the scrolling area, without a fixed header or footer, and keep the left edge about the same.'
+    ? 'On a computer: take a screenshot, click this page, then press ' + (isMac ? 'Cmd+V' : 'Ctrl+V') + ', or click Paste screenshot. Repeat for each shot.'
     : 'On a phone: tap Upload screenshots and pick the shots from your gallery. Take them on the same screen, scrolling a bit less than a full screen each time.';
 
   // start empty
