@@ -1,6 +1,6 @@
 {
-  "name": "Screenshot Stitcher",
-  "short_name": "Stitcher",
+  "name": "Uma Stitcher",
+  "short_name": "Uma Stitcher",
   "description": "Join overlapping scroll screenshots into one tall image. Runs in your browser.",
   "start_url": "./",
   "scope": "./",
