@@ -220,6 +220,8 @@ var Stitch = (function () {
   function detectViewport(lums, W, H) {
     var n = lums.length;
     var rowDiff = new Float32Array(H);
+    // Animated game backgrounds (confetti, moving scenery) can show at the sides; they are not scrolled content.
+    var edge = Math.round(W * 0.05);
     for (var a = 0; a < n; a++) {
       for (var b = a + 1; b < n; b++) {
         var A = lums[a];
@@ -227,11 +229,11 @@ var Stitch = (function () {
         for (var y = 0; y < H; y++) {
           var base = y * W;
           var cnt = 0;
-          for (var x = 0; x < W; x++) {
+          for (var x = edge; x < W - edge; x++) {
             var d = A[base + x] - B[base + x];
             if (d > LUMA_TOL || d < -LUMA_TOL) cnt++;
           }
-          var f = cnt / W;
+          var f = cnt / (W - 2 * edge);
           if (f > rowDiff[y]) rowDiff[y] = f;
         }
       }
@@ -1016,6 +1018,31 @@ var Namer = (function () {
     return words;
   }
 
+  // Keeps only the brown name text, black on white, so busy outfit backgrounds do not confuse the reader.
+  function textOnly(c, makeCanvas) {
+    var w = c.width;
+    var h = c.height;
+    var src = c.getContext('2d').getImageData(0, 0, w, h);
+    var d = src.data;
+    var out = makeCanvas(w, h);
+    var octx = out.getContext('2d');
+    var img = octx.createImageData(w, h);
+    var o = img.data;
+    for (var i = 0; i < d.length; i += 4) {
+      var r = d[i];
+      var g = d[i + 1];
+      var b = d[i + 2];
+      var ink = r > 80 && r < 175 && g > 30 && g < 120 && b < 90 && r - b > 55 && r - g > 35;
+      var v = ink ? 0 : 255;
+      o[i] = v;
+      o[i + 1] = v;
+      o[i + 2] = v;
+      o[i + 3] = 255;
+    }
+    octx.putImageData(img, 0, 0);
+    return out;
+  }
+
   function cleanName(text) {
     var t = String(text || '').replace(/[\r\n]+/g, ' ').replace(/[^A-Za-z .\-]/g, ' ');
     t = t.replace(/\s+/g, ' ').replace(/^[^A-Za-z]+/, '').replace(/[^A-Za-z]+$/, '');
@@ -1067,8 +1094,10 @@ var Namer = (function () {
         });
         var words = countWords(nameC);
         var found = [];
+        // Small captures blur the text edges, so the cleanup is only used when the text is large enough.
+        var inkC = words > 0 ? textOnly(nameC, makeCanvas) : nameC;
         for (var i = 0; i < NAME_SCALES.length; i++) {
-          var res = await worker.recognize(feed(scaled(nameC, base * NAME_SCALES[i], makeCanvas)));
+          var res = await worker.recognize(feed(scaled(inkC, base * NAME_SCALES[i], makeCanvas)));
           found.push(cleanName(res.data.text));
         }
         out.name = vote(found, words);
