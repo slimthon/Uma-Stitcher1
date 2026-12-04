@@ -74,6 +74,12 @@ h2 {
 }
 .btn.primary { background: #16202b; color: #ffffff; }
 .btn:disabled { opacity: 0.4; cursor: default; }
+.share-big { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 60px; margin: 12px 0 4px; padding: 10px 18px; border: 0; border-radius: 14px; background: #5865f2; color: #ffffff; font: inherit; font-size: 20px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(88, 101, 242, 0.35); }
+.share-big[hidden] { display: none; }
+.share-big span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.share-big small { font-size: 13px; font-weight: 500; opacity: 0.9; }
+.share-big:active { transform: translateY(1px); background: #4752c4; }
+.share-big:focus-visible { outline: 3px solid #16202b; outline-offset: 3px; }
 .btn:focus-visible, .vh:focus-visible + .btn, .rm:focus-visible, .check input:focus-visible {
   outline: 3px solid #e5532d;
   outline-offset: 2px;
@@ -181,10 +187,11 @@ h2 {
     <section class="panel" aria-labelledby="h-result">
       <div class="result-head">
         <h2 id="h-result">Result</h2>
-        <div class="row"><button class="btn" id="share" type="button" hidden>Share</button><button class="btn primary" id="save" type="button" disabled>Save PNG</button></div>
+        <div class="row"><button class="btn primary" id="save" type="button" disabled>Save PNG</button></div>
       </div>
       <div class="fname"><label for="fname">File name</label><input id="fname" type="text" value="stitched" autocomplete="off" autocapitalize="off" spellcheck="false"><span>.png</span></div>
       <p class="hint" id="fname-note" hidden></p>
+      <button class="share-big" id="share" type="button" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share<small>Discord, texts and more</small></span></button>
       <p class="status" id="status" role="status" aria-live="polite">Reading screenshots</p>
       <dl class="stats">
         <div><dt>Shots used</dt><dd id="stat-shots">none</dd></div>
@@ -1432,6 +1439,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Namer;
     els.empty.hidden = true;
     els.save.disabled = false;
     els.share.hidden = !canShareFile();
+    els.save.classList.toggle('primary', els.share.hidden);
 
     els.seamLayer.textContent = '';
     if (els.optSeams.checked) {
