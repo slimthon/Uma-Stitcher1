@@ -79,6 +79,9 @@ h2 {
 .share-big span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 .share-big small { font-size: 13px; font-weight: 500; opacity: 0.9; }
 .share-big:active { transform: translateY(1px); background: #4752c4; }
+.copy-big { background: #16202b; box-shadow: 0 4px 14px rgba(22, 32, 43, 0.25); }
+.copy-big:active { background: #0b1118; }
+.copy-big.done { background: #1f8a4c; }
 .share-big:focus-visible { outline: 3px solid #16202b; outline-offset: 3px; }
 .btn:focus-visible, .vh:focus-visible + .btn, .rm:focus-visible, .check input:focus-visible {
   outline: 3px solid #e5532d;
@@ -192,6 +195,7 @@ h2 {
       <div class="fname"><label for="fname">File name</label><input id="fname" type="text" value="stitched" autocomplete="off" autocapitalize="off" spellcheck="false"><span>.png</span></div>
       <p class="hint" id="fname-note" hidden></p>
       <button class="share-big" id="share" type="button" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share<small>Discord, texts and more</small></span></button>
+      <button class="share-big copy-big" id="copy" type="button" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span id="copy-label">Copy image<small>Then paste it in your chat</small></span></button>
       <p class="status" id="status" role="status" aria-live="polite">Reading screenshots</p>
       <dl class="stats">
         <div><dt>Shots used</dt><dd id="stat-shots">none</dd></div>
@@ -1173,6 +1177,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Namer;
     fnameNote: $('fname-note'),
     save: $('save'),
     share: $('share'),
+    copy: $('copy'),
+    copyLabel: $('copy-label'),
     status: $('status'),
     out: $('out'),
     frame: $('frame'),
@@ -1351,6 +1357,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Namer;
     els.empty.hidden = false;
     els.save.disabled = true;
     els.share.hidden = true;
+    els.copy.hidden = true;
     els.statShots.textContent = 'none';
     els.statSize.textContent = 'none';
     els.statRemoved.textContent = 'none';
@@ -1439,7 +1446,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Namer;
     els.empty.hidden = true;
     els.save.disabled = false;
     els.share.hidden = !canShareFile();
-    els.save.classList.toggle('primary', els.share.hidden);
+    els.copy.hidden = !canCopyImage;
+    els.save.classList.toggle('primary', els.share.hidden && els.copy.hidden);
 
     els.seamLayer.textContent = '';
     if (els.optSeams.checked) {
@@ -1655,6 +1663,33 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Namer;
       await navigator.share({ files: [pngFile()], title: 'Stitched screenshot' });
     } catch (e) {
       if (!e || e.name !== 'AbortError') setStatus('Sharing is not available here. Use Save PNG instead.', true);
+    }
+  });
+
+  // Copies the stitched image so it can be pasted straight into Discord or another chat.
+  var canCopyImage = !!(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write && window.isSecureContext);
+  var copyIdle = els.copyLabel.innerHTML;
+  var copyTimer = 0;
+  function copyFeedback(ok) {
+    els.copy.classList.toggle('done', ok);
+    els.copyLabel.innerHTML = ok ? 'Copied<small>Now paste it in your chat</small>' : copyIdle;
+    clearTimeout(copyTimer);
+    if (ok) copyTimer = setTimeout(function () { copyFeedback(false); }, 2500);
+  }
+  els.copy.addEventListener('click', async function () {
+    if (!blob) return;
+    var png = blob;
+    try {
+      // A promise keeps Safari happy; Chrome accepts it too.
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': Promise.resolve(png) })]);
+      copyFeedback(true);
+    } catch (e) {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+        copyFeedback(true);
+      } catch (e2) {
+        setStatus('This browser would not copy the image. Use Share or Save PNG instead.', true);
+      }
     }
   });
 
